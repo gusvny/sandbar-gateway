@@ -1,0 +1,9 @@
+
+# proof state: holds the provider key file and tokens; never commit
+proof/state/
+target/
+proof/codex-home/
+proof/runs/
+proof/repos/
+proof/state/
+proof/**/target/

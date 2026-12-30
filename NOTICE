@@ -1,0 +1,17 @@
+sandbar-gateway — notice of derived work
+
+Parts of src/proxy.rs are derived from llm-gateway-rs
+(https://github.com/poly-workshop/llm-gateway-rs), MIT License,
+Copyright (c) 2026 poly-workshop. The MIT license text is kept verbatim in LICENSE
+in this directory. Derived pieces:
+
+- the "shadow stream" idea: a tap around the upstream byte stream that hands every
+  chunk to the caller unchanged while keeping a copy to read the usage from the
+  last SSE frame (here `TapStream` instead of an mpsc channel);
+- the list of upstream response headers worth passing back (rate limit, request id);
+- the decision to ask for usage in streams by injecting `stream_options.include_usage`
+  when the caller did not set `stream_options`;
+- the token model: hash stored, plaintext shown once (user_keys -> tokens).
+
+Not taken: the PostgreSQL/Redis storage, model/provider tables, admin UI,
+budget coefficients, rotation. The token format differs on purpose (sbt-…).

@@ -1,0 +1,99 @@
+# sandbar-gateway configuration. Copy to <state-dir>/gateway.toml, mode 600.
+# The real provider key lives ONLY in this file (or in the named environment
+# variable of the gateway process). Never commit a filled-in copy.
+#
+# The file is read again when it changes: the gateway stats it before each request, and
+# `POST /admin/reload` on the admin listener forces a read. Adding, changing or removing a
+# provider (with its models, vision list, output-token limit and stream usage mode) needs no
+# restart. A file that does not parse or validate is not applied: the old configuration
+# stays and `GET /admin/identity` reports `config: "stale: <error>"`. A file that is not
+# there at all reports the same until it is written back. The listener addresses are read at
+# start-up only; changing them needs a restart.
+
+# Both listeners are loopback only; the gateway refuses other addresses.
+listen_proxy = "127.0.0.1:8793"
+listen_admin = "127.0.0.1:8794"
+
+# Token lifetime when the issuer does not say (seconds).
+default_ttl_s = 3600
+
+idle_timeout_s = 90
+copilot_example_doc = "docs/copilot.md" # GitHub Copilot OAuth provider: kind = "copilot" example [[provider]] block and setup guide live in docs/copilot.md
+
+[[provider]]
+name = "deepseek"
+base_url = "https://api.deepseek.com/v1"
+# Either an environment variable read by the gateway process at start-up ...
+api_key_env = "SANDBAR_DEEPSEEK_API_KEY"
+# ... or the key inline (the file is mode 600). Inline wins when both are set.
+# api_key = "REPLACE"
+# Model names exactly as callers write them.
+models = ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro", "deepseek-reasoner"]
+# Optional: the models above that accept images. GET /v1/models reports `vision` on each
+# entry from this list; when the list is absent every model is text-only.
+vision_models = ["deepseek-flash", "deepseek-v4-flash"]
+# Optional: the provider's output-token limit for one request (`max_tokens`). GET /v1/models
+# reports it on each of the provider's entries as `max_output_tokens` (null when not
+# declared); the proxy replaces a request's larger `max_tokens` with it before the request
+# goes upstream, so every client is safe. Absent: the request's value is sent as written.
+# max_output_tokens = 8192
+# How a thinking level travels to this provider: `openai` (reasoning_effort), `deepseek`
+# (thinking: {type} plus reasoning_effort) or `zai` (thinking: {type, clear_thinking: false}
+# plus reasoning_effort). GET /v1/models reports it on each of the provider's entries.
+thinking_format = "deepseek"
+# Optional: thinking level -> the wire spelling this provider accepts. GET /v1/models
+# reports the map on each of the provider's entries (null when absent). DeepSeek uses the
+# caller's own default mapping, so this provider declares none.
+# [provider.reasoning_efforts]
+# low = "low"
+# `include_usage`: splice stream_options.include_usage into streaming chat requests
+# (OpenAI-compatible). `none`: the provider rejects the option; streams are then
+# recorded without usage instead of guessing.
+stream_usage = "include_usage"
+# Caller name -> provider name, for names the provider does not know.
+[provider.rename]
+# "pi-deepseek" = "deepseek-v4-flash"
+
+[[provider]]
+name = "zai-coding-cn"
+base_url = "https://open.bigmodel.cn/api/coding/paas/v4"
+api_key_env = "SANDBAR_ZAI_API_KEY"
+models = ["glm-5.4", "glm-5.3-flash"]
+# Z.ai refuses a larger `max_tokens` with error 1210 ("the max_tokens parameter is
+# illegal: range [1,131072]"), so the provider declares its limit: GET /v1/models reports
+# 131072 and the proxy clamps anything above it.
+max_output_tokens = 131072
+# Z.ai's thinking format: thinking: {type, clear_thinking: false} plus the mapped
+# reasoning_effort. The map is the one dsh uses for GLM: every level but max becomes high.
+thinking_format = "zai"
+[provider.reasoning_efforts]
+low = "high"
+medium = "high"
+high = "high"
+max = "max"
+
+[[provider]]
+name = "zai-coding-cn-b"
+base_url = "https://open.bigmodel.cn/api/coding/paas/v4"
+api_key_env = "SANDBAR_ZAI_B_API_KEY"
+models = ["glm-5.4", "glm-5.3-flash"]
+max_output_tokens = 131072
+thinking_format = "zai"
+[provider.reasoning_efforts]
+low = "high"
+medium = "high"
+high = "high"
+max = "max"
+
+# Web search for the agents' `web_search` tool. The key stays here, like a model provider's:
+# an agent calls this gateway's `POST /v1/search` with its task token, never the provider.
+# `provider` is `tavily` (the default when this section is absent) or `brave`. With no key
+# (or an empty one) the gateway still serves models, and `web_search` answers
+# "search is not configured" instead of failing.
+[search]
+provider = "tavily"
+api_key_env = "SANDBAR_TAVILY_API_KEY"
+# api_key = "REPLACE"
+# For Brave instead:
+# provider = "brave"
+# api_key_env = "SANDBAR_BRAVE_SEARCH_API_KEY"
